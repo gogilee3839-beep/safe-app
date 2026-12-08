@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [ { "name": "police-safety-platform", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "police-safety-platform", "run", "dev"], "port": 3000 } ] }
