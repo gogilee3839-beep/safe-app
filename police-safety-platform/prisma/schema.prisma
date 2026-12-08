@@ -75,6 +75,70 @@ model ReportState {
   profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 }
 
+/// 로그인 계정. 계정 1개 = 담당자(작업 공간) 1개. 소속(sido·ps·sub)과 역할로 열람 범위를 정한다.
+model User {
+  id           String    @id
+  loginId      String    @unique
+  passwordHash String
+  name         String
+  /// user | station | sido | hq | admin
+  role         String    @default("user")
+  sido         String    @default("")
+  ps           String    @default("")
+  sub          String    @default("")
+  profileId    String?   @unique
+  mustChangePw Boolean   @default(true)
+  failedCount  Int       @default(0)
+  lockedUntil  DateTime?
+  disabled     Boolean   @default(false)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  sessions    Session[]
+  submissions Submission[]
+}
+
+/// 로그인 세션. 브라우저 쿠키의 토큰은 해시만 저장한다.
+model Session {
+  tokenHash  String   @id
+  userId     String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// 상급 관서 제출 (취합 요약 police-agg-v1). 관서별 최신 제출을 상급 관서가 본다.
+model Submission {
+  id          String   @id
+  userId      String
+  sido        String
+  ps          String
+  sub         String
+  org         String
+  pack        Json
+  submittedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sido, ps])
+  @@index([userId, submittedAt])
+}
+
+/// 감사 로그: 로그인·계정 변경·제출 등
+model AuditLog {
+  id     String   @id
+  at     DateTime @default(now())
+  userId String?
+  action String
+  detail Json
+
+  @@index([at])
+}
+
 /// CSV로 갱신한 전역 관서 목록 (행이 없으면 기본 내장 목록 사용)
 model OrgDirectory {
   id        String   @id

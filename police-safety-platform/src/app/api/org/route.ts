@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { decodeOrgBuffer } from "@/domain/org";
-import { BadRequest, handle, ok, parseBody, service } from "@/server/http";
+import { BadRequest, authEnabled, handle, ok, parseBody, requireRole, service } from "@/server/http";
 
 const CsvJsonSchema = z.object({
   files: z
@@ -22,6 +22,7 @@ export async function GET() {
 /** 공공데이터 CSV 파일 업로드(multipart/form-data 또는 JSON) 병합 */
 export async function POST(req: Request) {
   return handle(async () => {
+    if (authEnabled()) await requireRole(["admin"]);
     const ct = req.headers.get("content-type") ?? "";
     const files: { name: string; text: string }[] = [];
 
@@ -50,5 +51,8 @@ export async function POST(req: Request) {
 
 /** 사용자 CSV 갱신 내역을 지우고 기본 목록(ORG0)으로 되돌리기 */
 export async function DELETE() {
-  return handle(async () => ok(await service().resetOrgDirectory()));
+  return handle(async () => {
+    if (authEnabled()) await requireRole(["admin"]);
+    return ok(await service().resetOrgDirectory());
+  });
 }

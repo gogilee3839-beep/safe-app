@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { PUBLIC_PATHS, useAuth } from "@/stores/auth";
 import { useConflict } from "@/stores/conflict";
 import { useWorkspace } from "@/stores/workspace";
 import { useToast } from "@/stores/toast";
@@ -39,13 +41,50 @@ function ConflictBanner() {
   );
 }
 
+/** 로그인·최초 설정·첫 비밀번호 변경 화면: 사이드바 없이 가운데 카드 */
+function BareShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-bg px-4 py-10">
+      <main id="main-content" className="w-full max-w-md">
+        {children}
+      </main>
+      <Toast />
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { loaded, error, load } = useWorkspace();
   const [drawer, setDrawer] = useState(false);
+  const path = usePathname();
+  const router = useRouter();
+  const { checked, authEnabled, user, loadMe } = useAuth();
+  const isPublic = PUBLIC_PATHS.includes(path);
+  const mustChange = authEnabled && !!user?.mustChangePw;
 
+  // 로그인 확인 → 필요하면 로그인·최초 설정·비밀번호 변경 화면으로 → 통과하면 작업 공간 불러오기
   useEffect(() => {
-    load();
-  }, [load]);
+    let alive = true;
+    loadMe().then((me) => {
+      if (!alive) return;
+      if (!me.authEnabled) return void load();
+      if (!me.user) {
+        if (!PUBLIC_PATHS.includes(window.location.pathname)) {
+          const next = window.location.pathname + window.location.search;
+          router.replace(me.needsSetup ? "/setup" : `/login?next=${encodeURIComponent(next)}`);
+        }
+        return;
+      }
+      if (me.user.mustChangePw) {
+        if (window.location.pathname !== "/account") router.replace("/account?first=1");
+        return;
+      }
+      load();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [load, loadMe, router]);
 
   // 모바일 드로어가 열렸을 때 Escape 닫기 + 배경 스크롤 잠금
   useEffect(() => {
@@ -61,6 +100,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       document.removeEventListener("keydown", onKey);
     };
   }, [drawer]);
+
+  if (isPublic || mustChange) return <BareShell>{checked ? children : null}</BareShell>;
+  // 로그인이 필요한데 아직 확인 중이거나 로그인 화면으로 가는 중
+  const waitingAuth = !checked || (authEnabled && !user);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr] print:block">
@@ -91,8 +134,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <FirstVisitNotice />
           </div>
           {/* 페이지는 항상 렌더링해 정적 셸에 포함시키고, 작업 공간을 불러오기 전에는 숨긴다 */}
-          <div hidden={!loaded || !!error}>{children}</div>
-          {!loaded ? (
+          <div hidden={!loaded || !!error || waitingAuth}>{children}</div>
+          {!loaded || waitingAuth ? (
             <div className="animate-pulse space-y-4" aria-label="불러오는 중">
               <div className="h-8 w-64 rounded bg-line" />
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

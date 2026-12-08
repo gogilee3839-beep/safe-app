@@ -1,3 +1,5 @@
+import { hardNavigate } from "./nav";
+
 /** 클라이언트에서 쓰는 API 호출 도우미 */
 export class ApiError extends Error {
   constructor(
@@ -28,6 +30,20 @@ export async function api<T>(url: string, init?: RequestInit & { json?: unknown 
     | { ok: false; error: { code: string; message: string } & Record<string, unknown> }
     | null;
   if (!body) throw new ApiError(res.status, "bad_response", "서버 응답을 읽을 수 없습니다.");
-  if (!body.ok) throw new ApiError(res.status, body.error.code, body.error.message, body.error);
+  if (!body.ok) {
+    redirectForAuth(body.error.code);
+    throw new ApiError(res.status, body.error.code, body.error.message, body.error);
+  }
   return body.data;
+}
+
+/** 로그인이 풀렸거나 첫 비밀번호를 바꿔야 하면 해당 화면으로 보낸다 */
+function redirectForAuth(code: string) {
+  if (typeof window === "undefined") return;
+  const path = window.location.pathname;
+  if (code === "unauthorized" && path !== "/login" && path !== "/setup") {
+    hardNavigate(`/login?next=${encodeURIComponent(path + window.location.search)}`);
+  } else if (code === "must_change_password" && path !== "/account") {
+    hardNavigate("/account?first=1");
+  }
 }

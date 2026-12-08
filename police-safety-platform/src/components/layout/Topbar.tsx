@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { chapterInfo } from "@/content/chapters";
+import { ROLE_LABELS, isManager, unitLabel } from "@/domain/auth";
 import { shortDeptLabel } from "@/domain/org-chart";
+import { useAuth } from "@/stores/auth";
 import { useWorkspace, type SaveState } from "@/stores/workspace";
 import { toast } from "@/stores/toast";
 import { cx } from "@/components/ui";
@@ -16,6 +18,8 @@ const TITLES: Record<string, string> = {
   "/summary": "종합·저장",
   "/report": "AI 개발 기록",
   "/settings": "설정",
+  "/account": "내 계정",
+  "/admin": "계정 관리",
 };
 
 function crumb(path: string): string[] {
@@ -76,6 +80,8 @@ function ProfileMenu() {
   const { profiles, profileSummaries, current, switchProfile } = useWorkspace();
   const meta = useWorkspace((s) => s.meta);
   const summaryMap = new Map(profileSummaries.map((s) => [s.id, s]));
+  const authUser = useAuth((s) => s.user);
+  const logout = useAuth((s) => s.logout);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -102,15 +108,40 @@ function ProfileMenu() {
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[14px] hover:border-accent"
       >
-        <span className="grid h-6 w-6 place-items-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">{current.name.slice(0, 1)}</span>
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">{(authUser?.name ?? current.name).slice(0, 1)}</span>
         <span className="hidden max-w-40 truncate sm:inline">
-          {current.name}
+          {authUser?.name ?? current.name}
           {meta?.org ? <span className="text-mut"> · {meta.org}</span> : null}
         </span>
         <span className="text-mut">▾</span>
       </button>
       {open && (
         <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-line bg-surface p-2 shadow-xl">
+          {authUser ? (
+            <>
+              <div className="px-2 pb-2">
+                <p className="text-[14px] font-semibold">{authUser.name}</p>
+                <p className="text-[12px] text-mut">
+                  {ROLE_LABELS[authUser.role]} · {unitLabel(authUser)}
+                </p>
+              </div>
+              <div className="border-t border-line pt-1">
+                {[
+                  ["/account", "내 계정·비밀번호"],
+                  ...(isManager(authUser.role) ? [["/admin", "계정 관리"]] : []),
+                  ["/settings", "기관 정보·기준값"],
+                ].map(([href, label]) => (
+                  <Link key={href} href={href} onClick={() => setOpen(false)} className="block rounded-md px-2 py-1.5 text-[14px] hover:bg-surface-2">
+                    {label}
+                  </Link>
+                ))}
+                <button type="button" onClick={logout} className="block w-full rounded-md px-2 py-1.5 text-left text-[14px] text-bad hover:bg-bad-soft">
+                  로그아웃
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
           <p className="px-2 pb-1 text-[12px] font-semibold text-mut">담당자 전환</p>
           {profiles.map((p) => {
             const s = summaryMap.get(p.id);
@@ -141,6 +172,8 @@ function ProfileMenu() {
               담당자·기관 정보 관리
             </Link>
           </div>
+            </>
+          )}
         </div>
       )}
     </div>

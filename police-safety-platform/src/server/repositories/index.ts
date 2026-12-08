@@ -28,4 +28,11 @@ export function repo(): Repository {
   return instance;
 }
 
+/** DB 모드의 PrismaClient (인증 저장소가 같은 연결을 쓴다). JSON 모드면 null */
+export function prismaClient(): PrismaClient | null {
+  if (process.env.DATA_BACKEND !== "prisma") return null;
+  repo();
+  return g.__psPrisma ?? null;
+}
+
 export * from "./types";

@@ -2,7 +2,10 @@ import { afterAll, describe, expect, it } from "vitest";
 import { defaultAggregate } from "@/domain/aggregate";
 import { defaultReport } from "@/domain/report";
 import { defaultSignals } from "@/domain/signal";
+import { PrismaAuthStore } from "@/server/auth/prisma-store";
+import { AuthService } from "@/server/auth/service";
 import { MemoryRepository } from "@/server/repositories/memory";
+import { WorkspaceService } from "@/server/services/workspace";
 import { PrismaRepository, createPrismaClient } from "@/server/repositories/prisma";
 import { NotFoundError, VersionConflictError } from "@/server/repositories/types";
 import { closeAll, freshDbUrl, makePrismaRepo } from "./db-helper";
@@ -109,6 +112,23 @@ describe("Prisma(DB) 저장소", () => {
     expect((await r1.getWorkspace(a.id)).meta.org).toBe("한빛경찰서");
     expect((await r1.getSignals(b.id)).version).toBe(1);
     expect(await r1.getCustomOrgDirectory()).not.toBeNull();
+  });
+
+  it("인증 저장소(DB): 설정·로그인·중복 아이디·세션·제출·감사 로그", async () => {
+    const client = createPrismaClient(freshDbUrl());
+    const repo = new PrismaRepository(client);
+    const auth = new AuthService(new PrismaAuthStore(client), repo, new WorkspaceService(repo));
+    const { user: admin, token } = await auth.setup({ loginId: "Admin", password: "Passw0rd!", name: "관리자" });
+    expect((await auth.authenticate(token))!.user.loginId).toBe("admin");
+    const u = await auth.createUser(admin, { loginId: "kim", name: "김", role: "user", password: "Passw0rd!", sido: "울산", ps: "울산남부경찰서", sub: "삼산지구대" });
+    await expect(auth.createUser(admin, { loginId: "KIM", name: "x", role: "user", password: "Passw0rd!", sido: "", ps: "", sub: "" })).rejects.toMatchObject({ code: "duplicate" });
+    const kim = await auth.login("Kim", "Passw0rd!");
+    await auth.submit({ user: kim.user, tokenHash: "x" });
+    const view = await auth.scopeView({ user: admin, tokenHash: "x" }, "sido");
+    expect(view.submissions).toHaveLength(1);
+    expect((await repo.getWorkspace(u.profileId!)).meta.sub).toBe("삼산지구대");
+    expect((await auth.auditLog(admin)).map((a) => a.action)).toEqual(expect.arrayContaining(["setup", "user_created", "login", "submitted"]));
+    await client.$disconnect();
   });
 
   it("작업 공간 통째 교체(백업 불러오기)는 버전을 올리고 이전 장을 지운다", async () => {

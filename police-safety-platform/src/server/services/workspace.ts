@@ -93,7 +93,11 @@ export class WorkspaceService {
   }
 
   async view(cookieId: string | undefined): Promise<WorkspaceView> {
-    const { profiles, current } = await this.resolveCurrent(cookieId);
+    return this.viewOf(await this.resolveCurrent(cookieId));
+  }
+
+  /** 이미 정해진 담당자(로그인 계정 등)로 작업 공간 요약 */
+  async viewOf({ profiles, current }: { profiles: Profile[]; current: Profile }): Promise<WorkspaceView> {
     const ws = await this.repo.getWorkspace(current.id);
     const profileSummaries = await Promise.all(
       profiles.map(async (p) => {
