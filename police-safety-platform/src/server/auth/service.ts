@@ -82,7 +82,11 @@ export class AuthService {
     if (!(await this.needsSetup())) throw new AuthError(409, "already_setup", "이미 관리자 계정이 있습니다. 로그인하세요.");
     // 기존 담당자가 있으면 첫 담당자를 관리자 작업 공간으로 이어 쓴다
     const profiles = await this.ws.ensureProfiles();
-    const user = await this.insertUser({ ...input, role: "admin", sido: "", ps: "", sub: "", profileId: profiles[0]?.id }, false);
+    const first = profiles[0];
+    // 그 담당자가 적어 둔 소속을 관리자 계정 소속으로 삼는다 (제출·관할 표시에 쓰임)
+    const meta = first ? (await this.repo.getWorkspace(first.id)).meta : null;
+    const unit = this.normalizeUnit({ sido: meta?.sido, ps: meta?.ps, sub: meta?.sub });
+    const user = await this.insertUser({ ...input, role: "admin", ...unit, profileId: first?.id }, false);
     await this.audit(user.id, "setup", { loginId: user.loginId });
     const token = await this.startSession(user.id);
     return { token, user };

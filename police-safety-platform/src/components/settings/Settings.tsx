@@ -9,6 +9,8 @@ import { deriveLevel, stationsOf, subUnitsOf } from "@/domain/org";
 import { buildSuggestedOrgName, deptOptionsFor, officialSidoName, shortDeptLabel } from "@/domain/org-chart";
 import type { OrgMeta } from "@/domain/workspace";
 import { useOrgDirectory } from "@/hooks/useOrgDirectory";
+import { ROLE_LABELS, isManager, unitLabel } from "@/domain/auth";
+import { useAuth } from "@/stores/auth";
 import { useWorkspace } from "@/stores/workspace";
 import { toast } from "@/stores/toast";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -135,6 +137,8 @@ function OrgInfo() {
 
   const dir = useOrgDirectory();
   const [manualPs, setManualPs] = useState(false);
+  /** 로그인 모드에서는 소속을 계정이 정한다 (관리자만 바꿈) */
+  const unitLocked = useAuth((s) => !!s.user?.sido);
 
   /** 여러 칸을 한 번에 저장 (상위 소속이 바뀌면 하위 소속은 비우고, 기관명은 미수정 상태일 때 자동 완성) */
   const saveMany = (p: Partial<Omit<OrgMeta, "lv">>) => {
@@ -179,7 +183,7 @@ function OrgInfo() {
   const select = (k: Exclude<keyof OrgMeta, "lv" | "fns">, label: string, opts: [string, string][], hint?: string, onChange?: (v: string) => void) => (
     <Field label={label} hint={hint}>
       {(id) => (
-        <select id={id} className="field" value={m[k]} onChange={(e) => (onChange ? onChange(e.target.value) : save(k, e.target.value))}>
+        <select id={id} className="field" value={m[k]} disabled={unitLocked && k === "sido"} onChange={(e) => (onChange ? onChange(e.target.value) : save(k, e.target.value))}>
           <option value="">선택</option>
           {opts.map(([v, l]) => (
             <option key={v} value={v}>
@@ -229,6 +233,7 @@ function OrgInfo() {
                     <input
                       id={id}
                       className="field"
+                      disabled={unitLocked}
                       value={m.ps}
                       placeholder="경찰서 이름 직접 입력"
                       onChange={(e) => setM((x) => ({ ...x, ps: e.target.value }))}
@@ -250,6 +255,7 @@ function OrgInfo() {
                   <select
                     id={id}
                     className="field"
+                    disabled={unitLocked}
                     value={psInList ? m.ps : ""}
                     onChange={(e) => {
                       if (e.target.value === "__manual") {
@@ -278,6 +284,7 @@ function OrgInfo() {
                   <select
                     id={id}
                     className="field"
+                    disabled={unitLocked}
                     value={m.sub}
                     onChange={(e) => {
                       const subVal = e.target.value;
@@ -306,6 +313,7 @@ function OrgInfo() {
                   <input
                     id={id}
                     className="field"
+                    disabled={unitLocked}
                     value={m.sub}
                     placeholder="예: ○○지구대 (경찰서 근무면 비워 두기)"
                     onChange={(e) => setM((x) => ({ ...x, sub: e.target.value }))}
@@ -360,6 +368,7 @@ function OrgInfo() {
           {m.lv ? <Pill tone="ok">{m.lv}</Pill> : <Pill>소속을 고르면 자동으로 정해집니다</Pill>}
           {role && <span className="text-mut">— {role}</span>}
         </div>
+        {unitLocked && <p className="mt-2 text-[12px] text-mut">소속 관서(시도청·경찰서·지구대)는 계정에 고정되어 있습니다. 바꾸려면 관리자에게 요청하세요. 부서와 담당 기능은 직접 고를 수 있습니다.</p>}
         {dir && <p className="mt-2 text-[12px] text-mut">목록 기준: {dir.src.join(", ")} (기준일 {dir.date}). 신설·통폐합된 관서는 ‘직접 입력’을 쓰세요.</p>}
       </div>
 
@@ -461,17 +470,44 @@ function Criteria() {
   );
 }
 
+/** 로그인 모드: 담당자 = 계정이므로 담당자 관리 대신 계정 안내를 보여 준다 */
+function AccountNotice() {
+  const user = useAuth((s) => s.user)!;
+  return (
+    <Card title="내 계정" desc="로그인 모드에서는 계정마다 작업 공간이 하나씩 있습니다. 소속(시도청·경찰서·지구대)은 계정에 고정되어 상급 관서 제출에 쓰입니다.">
+      <div className="flex flex-wrap items-center gap-2 text-[14px]">
+        <span className="font-medium">{user.name}</span>
+        <Pill tone="ok">{ROLE_LABELS[user.role]}</Pill>
+        <span className="text-mut">{unitLabel(user)}</span>
+        <Link href="/account" className="ml-auto text-[13px] font-semibold text-accent hover:underline">
+          내 계정·비밀번호 →
+        </Link>
+        {isManager(user.role) && (
+          <Link href="/admin" className="text-[13px] font-semibold text-accent hover:underline">
+            계정 관리 →
+          </Link>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export function Settings() {
   const ready = useWorkspace((s) => !!s.meta);
+  const authUser = useAuth((s) => s.user);
   if (!ready) return null;
   return (
     <>
-      <PageHeader eyebrow="설정" title="담당자·기관 정보·기준값" lead="여기서 바꾼 내용은 현재 담당자의 작업 공간에 저장됩니다." />
+      <PageHeader
+        eyebrow="설정"
+        title={authUser ? "기관 정보·기준값" : "담당자·기관 정보·기준값"}
+        lead={authUser ? "여기서 바꾼 내용은 내 계정의 작업 공간에 저장됩니다." : "여기서 바꾼 내용은 현재 담당자의 작업 공간에 저장됩니다."}
+      />
       <div className="space-y-6">
-        <Profiles />
+        {authUser ? <AccountNotice /> : <Profiles />}
         <OrgInfo />
         <Criteria />
-        <OrgDirectoryCard />
+        {(!authUser || authUser.role === "admin") && <OrgDirectoryCard />}
       </div>
     </>
   );

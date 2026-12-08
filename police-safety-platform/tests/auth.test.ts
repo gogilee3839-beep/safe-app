@@ -76,9 +76,11 @@ describe("최초 설정과 로그인", () => {
   it("최초 설정은 한 번만, 첫 담당자 작업 공간을 이어 쓴다", async () => {
     const env = setup();
     const [p] = await env.ws.ensureProfiles();
+    await env.ws.patch(p.id, { meta: { sido: "울산", ps: "울산남부경찰서", sub: "삼산지구대" } });
     expect(await env.auth.needsSetup()).toBe(true);
     const { user, token } = await env.auth.setup({ loginId: "Admin", password: PW, name: "관리자" });
-    expect(user).toMatchObject({ loginId: "admin", role: "admin", profileId: p.id, mustChangePw: false });
+    // 기존 담당자의 작업 공간과 소속을 그대로 이어받는다
+    expect(user).toMatchObject({ loginId: "admin", role: "admin", profileId: p.id, mustChangePw: false, sido: "울산", ps: "울산남부경찰서", sub: "삼산지구대" });
     expect((await env.auth.authenticate(token))!.user.id).toBe(user.id);
     expect(await code(env.auth.setup({ loginId: "b", password: PW, name: "b" }))).toBe("already_setup");
   });

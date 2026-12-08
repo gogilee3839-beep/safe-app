@@ -4,10 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CHAPTERS, MODULES } from "@/content/chapters";
 import { assignedChapterSetForFuncs, resolveAssignedFuncIds } from "@/content/functions";
+import { isManager } from "@/domain/auth";
+import { useAuth } from "@/stores/auth";
 import { useWorkspace } from "@/stores/workspace";
 import { ProgressDot, cx } from "@/components/ui";
 
-type IconName = "dashboard" | "signal" | "org" | "aggregate" | "summary" | "report" | "settings";
+type IconName = "dashboard" | "signal" | "org" | "aggregate" | "summary" | "report" | "settings" | "users";
 
 function NavIcon({ name }: { name: IconName }) {
   const common = {
@@ -65,6 +67,14 @@ function NavIcon({ name }: { name: IconName }) {
           <path d="M10.8 2.7l2.5 2.5L5.5 13H3v-2.5l7.8-7.8z" />
         </svg>
       );
+    case "users":
+      return (
+        <svg {...common}>
+          <circle cx="6" cy="5.5" r="2.3" />
+          <path d="M1.8 13.5c.5-2.4 2.2-3.7 4.2-3.7s3.7 1.3 4.2 3.7" />
+          <path d="M10.5 3.4a2.2 2.2 0 010 4.2M12 9.9c1.2.4 2 1.5 2.3 3.6" />
+        </svg>
+      );
     case "settings":
       return (
         <svg {...common}>
@@ -110,6 +120,8 @@ export function Sidebar({ onNav }: { onNav?: () => void }) {
   const meta = useWorkspace((s) => s.meta);
   const urgentCount = useWorkspace((s) => s.signalSummary?.counts[2] ?? 0);
   const [coreOnly, setCoreOnly] = useState(false);
+  const manager = useAuth((s) => !!s.user && isManager(s.user.role));
+  const bottom = manager ? [...BOTTOM.slice(0, 2), { href: "/admin", label: "계정 관리", icon: "users" as const }, ...BOTTOM.slice(2)] : BOTTOM;
 
   const byNo = new Map(chapters.map((c) => [c.no, c]));
   const assignedIds = resolveAssignedFuncIds(meta);
@@ -204,7 +216,7 @@ export function Sidebar({ onNav }: { onNav?: () => void }) {
       </div>
 
       <div className="shrink-0 space-y-0.5 border-t border-white/10 pt-2.5">
-        {BOTTOM.map((t) => (
+        {bottom.map((t) => (
           <Item key={t.href} href={t.href} active={path === t.href} onNav={onNav}>
             <NavIcon name={t.icon} />
             <span className="min-w-0 flex-1 truncate">{t.label}</span>
