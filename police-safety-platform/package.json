@@ -1,34 +1,45 @@
 {
-    "name":  "police-safety-platform",
-    "version":  "0.1.0",
-    "private":  true,
-    "scripts":  {
-                    "dev":  "next dev",
-                    "build":  "next build",
-                    "start":  "next start",
-                    "lint":  "eslint",
-                    "test":  "vitest run",
-                    "typecheck":  "next typegen \u0026\u0026 tsc --noEmit",
-                    "build:html":  "node scripts/build-standalone-html.mjs",
-                    "extract-content":  "node scripts/extract-content.mjs \"../경찰 안전문화 학습·진단 플랫폼.html\" src/content/data"
-                },
-    "dependencies":  {
-                         "next":  "16.4.6",
-                         "react":  "19.3.0",
-                         "react-dom":  "19.3.0",
-                         "server-only":  "^0.0.1",
-                         "zod":  "^4.6.7",
-                         "zustand":  "^5.1.0"
-                     },
-    "devDependencies":  {
-                            "@tailwindcss/turbopack":  "4.3.3",
-                            "@types/node":  "^24.19.4",
-                            "@types/react":  "^19",
-                            "@types/react-dom":  "^19",
-                            "eslint":  "^9",
-                            "eslint-config-next":  "16.4.6",
-                            "tailwindcss":  "4.3.3",
-                            "typescript":  "^5",
-                            "vitest":  "^5.1.2"
-                        }
+    "name": "police-safety-platform",
+    "version": "0.1.0",
+    "private": true,
+    "scripts": {
+        "dev": "next dev",
+        "build": "next build",
+        "start": "next start",
+        "lint": "eslint",
+        "test": "vitest run",
+        "typecheck": "prisma generate && next typegen && tsc --noEmit",
+        "build:html": "node scripts/build-standalone-html.mjs",
+        "extract-content": "node scripts/extract-content.mjs \"../寃쎌같 ?덉쟾臾명솕 ?숈뒿쨌吏꾨떒 ?뚮옯??html\" src/content/data",
+        "postinstall": "prisma generate",
+        "db:migrate": "prisma migrate deploy",
+        "db:dev": "prisma migrate dev",
+        "db:studio": "prisma studio"
+    },
+    "dependencies": {
+        "@prisma/adapter-better-sqlite3": "^7.10.1",
+        "@prisma/adapter-pg": "^7.10.1",
+        "@prisma/client": "^7.10.1",
+        "next": "16.4.6",
+        "pg": "^8.23.1",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
+        "server-only": "^0.0.1",
+        "zod": "^4.6.7",
+        "zustand": "^5.1.0"
+    },
+    "devDependencies": {
+        "@tailwindcss/turbopack": "4.3.3",
+        "@types/better-sqlite3": "^9.6.0",
+        "@types/node": "^24.19.4",
+        "@types/pg": "^8.23.1",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "eslint": "^9",
+        "eslint-config-next": "16.4.6",
+        "prisma": "^7.10.1",
+        "tailwindcss": "4.3.3",
+        "typescript": "^5",
+        "vitest": "^5.1.2"
+    }
 }

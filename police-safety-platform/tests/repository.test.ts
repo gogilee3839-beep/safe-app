@@ -8,12 +8,18 @@ import { VersionConflictError, type Repository } from "@/server/repositories/typ
 import { WorkspaceService } from "@/server/services/workspace";
 import { WorkspacePatchSchema } from "@/domain/workspace";
 
+import { closeAll, makePrismaRepo } from "./db-helper";
+
 const tmp = path.join(os.tmpdir(), `psp-test-${Date.now()}`);
-afterAll(() => fs.rm(tmp, { recursive: true, force: true }));
+afterAll(async () => {
+  await closeAll();
+  await fs.rm(tmp, { recursive: true, force: true });
+});
 
 const impls: [string, () => Repository][] = [
   ["memory", () => new MemoryRepository()],
   ["json-file", () => new JsonFileRepository(path.join(tmp, String(Math.random())))],
+  ["prisma(sqlite)", () => makePrismaRepo()],
 ];
 
 describe.each(impls)("%s 저장소", (_name, make) => {

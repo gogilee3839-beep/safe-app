@@ -1,0 +1,83 @@
+// 경찰 안전문화 학습·진단 플랫폼 — DB 스키마
+//
+// 개발: SQLite(파일 하나, 설치 불필요) / 운영: PostgreSQL
+// 운영으로 옮길 때는 아래 provider를 "postgresql"로 바꾸고 DATABASE_URL을 postgres 주소로 지정한 뒤
+// `npx prisma migrate deploy`를 실행한다. (README의 "DB 연동" 참고)
+//
+// 장·신호등·보고서 같은 입력 데이터는 화면 구조가 자주 바뀌므로 JSON 칸에 저장하고,
+// 검증·정규화는 src/domain 의 normalize 함수가 맡는다.
+// version 칸은 낙관적 잠금(다른 창에서 먼저 저장했는지 확인)에 쓴다.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// 담당자 (원본의 PRO.list)
+model Profile {
+  id        String   @id
+  name      String
+  createdAt DateTime @default(now())
+
+  workspace Workspace?
+  chapters  ChapterState[]
+  signals   SignalsState?
+  report    ReportState?
+}
+
+/// 담당자 1명의 작업 공간: 기관 정보·학습 완료·해석 기준값·취합 결과
+model Workspace {
+  profileId String   @id
+  meta      Json
+  learned   Json
+  cfg       Json
+  aggregate Json
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+/// 1~16장 입력
+model ChapterState {
+  profileId String
+  no        Int
+  data      Json
+  version   Int
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, no])
+}
+
+/// 현장 위험 빠른 점검(안전 신호등)
+model SignalsState {
+  profileId String   @id
+  data      Json
+  version   Int
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+/// AI 개발 기록(프롬프트 보고서)
+model ReportState {
+  profileId String   @id
+  data      Json
+  version   Int
+  updatedAt DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+/// CSV로 갱신한 전역 관서 목록 (행이 없으면 기본 내장 목록 사용)
+model OrgDirectory {
+  id        String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}

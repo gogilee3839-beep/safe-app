@@ -6,6 +6,9 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 
+# Prisma 생성 코드 (npm install 때 prisma generate로 다시 만든다)
+police-safety-platform/src/generated/
+
 # 로컬 데이터 (JSON 저장소·SQLite DB)
 .data/
 *.db

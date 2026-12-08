@@ -6,18 +6,41 @@
 ## 실행
 
 ```powershell
-npm install
+npm.cmd install        # 설치 (끝나면 Prisma 클라이언트를 자동 생성)
+copy .env.example .env # 처음 한 번: 환경 변수 파일 만들기
+npm.cmd run db:migrate # 처음 한 번: DB 테이블 만들기 (.data/dev.db)
 npm.cmd run dev        # http://localhost:3000
-npm.cmd test           # 도메인 계산·저장소 테스트 (Vitest)
+npm.cmd test           # 도메인 계산·저장소·DB 테스트 (Vitest)
 npm.cmd run lint       # ESLint
-npm.cmd run typecheck  # Next route typegen + TypeScript
+npm.cmd run typecheck  # Prisma generate + Next route typegen + TypeScript
 npm.cmd run build      # 프로덕션 빌드
 ```
 
 > Windows PowerShell에서 스크립트 실행 정책으로 `npm`이 차단되면 `npm.cmd`를 사용하세요.
 
-입력값은 DB 대신 **서버의 JSON 파일**(`.data/`)에 담당자별로 저장됩니다. 위치는 `DATA_DIR` 환경 변수로 바꿀 수 있습니다.
-단일 서버(로컬·사내 서버) 기준이며, 서버리스 배포에서는 DB 연동이 필요합니다.
+## 저장소(DB) 연동
+
+저장 위치는 `.env`의 `DATA_BACKEND`로 고릅니다. 화면·API 코드는 그대로이고 `src/server/repositories/`의 구현만 바뀝니다.
+
+| `DATA_BACKEND` | 저장 위치 | 용도 |
+|---|---|---|
+| `prisma` | DB (`DATABASE_URL`, 비우면 `.data/dev.db` SQLite 파일) | 기본·권장 |
+| `json` (또는 비움) | `.data/` JSON 파일 (`DATA_DIR`로 위치 변경) | DB 연동 전 방식 |
+
+- **처음 DB로 바꿀 때**: DB가 비어 있으면 첫 요청 때 기존 `.data/` JSON 데이터(담당자·장·신호등·보고서·취합·관서 목록)를 **담당자 id·버전 그대로** 한 번 옮겨 옵니다. JSON 파일은 지우지 않으니, 확인 뒤 필요 없으면 직접 정리하세요.
+- **동시 저장**: 장·신호등·보고서는 `version = 기대값` 조건 갱신으로 저장해, 다른 창이나 다른 서버가 먼저 저장했으면 409로 알려 줍니다.
+- **스키마 변경**: `prisma/schema.prisma`를 고친 뒤 `npm.cmd run db:dev -- --name 변경이름` → `prisma/migrations/`에 마이그레이션이 생깁니다.
+- **DB 내용 보기**: `npm.cmd run db:studio`
+
+### 운영 PostgreSQL로 옮기기
+
+1. `prisma/schema.prisma`의 `provider = "sqlite"`를 `"postgresql"`로 바꿉니다.
+2. `prisma/migrations/` 폴더를 지우고 PostgreSQL을 대상으로 `npm.cmd run db:dev -- --name init`을 실행해 PostgreSQL용 마이그레이션을 새로 만듭니다(SQLite용 SQL은 그대로 쓸 수 없습니다).
+3. `.env`의 `DATABASE_URL`을 `postgresql://사용자:비밀번호@호스트:5432/DB이름` 형태로 지정합니다. 주소가 `postgres`로 시작하면 앱이 PostgreSQL 드라이버(`@prisma/adapter-pg`)를 자동으로 씁니다.
+4. 운영 서버에서는 `npm.cmd run db:migrate`로 테이블을 만듭니다.
+5. 기존 SQLite 데이터는 화면의 **종합·저장 → 백업**으로 내보낸 뒤 새 서버에서 불러오세요.
+
+> 기관 데이터가 외부 클라우드 DB에 저장되면 보안 규정 확인이 필요합니다.
 
 ## 구조
 
@@ -25,7 +48,8 @@ npm.cmd run build      # 프로덕션 빌드
 |---|---|
 | `src/domain/` | 순수 계산 로직 (화면·API 공용). 장별 모듈 `chapters/chNN.ts`, 신호등(`signal.ts`), 취합(`aggregate.ts`), 백업·원본 호환(`backup.ts`), 보고서(`report.ts`), 관서 CSV(`org.ts`) |
 | `src/content/` | 원본에서 추출한 정적 데이터(학습·설명서·조직 목록·프롬프트 초기값 등). `npm.cmd run extract-content`로 다시 추출 |
-| `src/server/` | 저장소 인터페이스와 JSON 파일·메모리 구현, 서비스, API 공통 처리 |
+| `src/server/` | 저장소 인터페이스와 Prisma(DB)·JSON 파일·메모리 구현, 서비스, API 공통 처리 |
+| `prisma/` | DB 스키마(`schema.prisma`)와 마이그레이션. 생성 코드는 `src/generated/prisma`(Git 제외) |
 | `src/app/api/` | Route Handlers (담당자·세션·작업 공간·장·콘텐츠·신호등·취합·백업·보고서·관서 CSV·종합) |
 | `src/components/` | UI 부품, 사이드바 레이아웃·충돌 배너·최초 이용 안내, 차트, 장별 도구·통합 화면 |
 | `src/hooks/useChapter.ts` | 장 입력 불러오기 + 0.5초 디바운스 자동 저장, 오프라인 대기·온라인 복구, 버전 충돌 선택(새로고침/덮어쓰기) |

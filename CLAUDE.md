@@ -9,7 +9,9 @@
 ## 핵심 규칙
 - **앱 루트**: `police-safety-platform/` (Next.js 16 App Router · React 19 · TypeScript · Tailwind CSS v4 · Zustand · Zod · Vitest)
 - **도메인 단일화**: 계산·정규화·집계 로직은 순수 TS로 `src/domain/`에 두고 클라이언트와 API가 공유합니다.
-- **저장소 추상화**: DB 미연동 단계이므로 `src/server/repositories/types.ts`의 `Repository` 인터페이스 뒤에 `JsonFileRepository`(`.data/`)와 `MemoryRepository`(테스트용)를 둡니다.
+- **저장소 추상화**: `src/server/repositories/types.ts`의 `Repository` 인터페이스 뒤에 `PrismaRepository`(DB, 기본), `JsonFileRepository`(`.data/`), `MemoryRepository`(테스트용)를 둡니다. `.env`의 `DATA_BACKEND=prisma|json`으로 선택하며, DB는 `DATABASE_URL`(비우면 `.data/dev.db` SQLite, `postgres…`면 PostgreSQL)입니다. 저장소 동작을 바꾸면 `tests/repository.test.ts`의 공통 계약 테스트가 세 구현 모두에서 통과해야 합니다.
+- **DB 스키마 변경**: `prisma/schema.prisma` 수정 → `npm.cmd run db:dev -- --name 이름`으로 마이그레이션 생성. 생성 코드(`src/generated/prisma`)는 Git에 넣지 않습니다(`npm install` 때 자동 생성).
+- **버전 관리**: 워크스페이스 루트가 Git 저장소(`main`)입니다. 작업 단위마다 커밋하세요. 줄바꿈은 LF 유지(`core.autocrlf=false`).
 - **검증 명령** (`police-safety-platform/` 기준, Windows PowerShell에서는 `npm.cmd` 사용):
   - `npm.cmd test` — Vitest 도메인·저장소 테스트
   - `npm.cmd run typecheck` — `next typegen && tsc --noEmit`
