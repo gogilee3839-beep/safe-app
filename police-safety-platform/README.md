@@ -6,11 +6,11 @@
 ## 실행
 
 ```powershell
-npm.cmd install        # 설치 (끝나면 Prisma 클라이언트를 자동 생성)
-copy .env.example .env # 처음 한 번: 환경 변수 파일 만들기
-npm.cmd run db:migrate # 처음 한 번: DB 테이블 만들기 (.data/dev.db)
-npm.cmd run dev        # http://localhost:3000
+npm.cmd install        # 설치
+copy .env.example .env # 처음 한 번: 환경 변수 파일 만들고 MONGODB_URI에 실제 주소 적기
+npm.cmd run dev        # http://localhost:3000 (MongoDB 컬렉션·색인은 자동 생성)
 npm.cmd test           # 도메인 계산·저장소·DB 테스트 (Vitest)
+# MongoDB 테스트까지: $env:MONGODB_TEST_URI="mongodb+srv://..."; npm.cmd test
 npm.cmd run lint       # ESLint
 npm.cmd run typecheck  # Prisma generate + Next route typegen + TypeScript
 npm.cmd run build      # 프로덕션 빌드
@@ -24,11 +24,20 @@ npm.cmd run build      # 프로덕션 빌드
 
 | `DATA_BACKEND` | 저장 위치 | 용도 |
 |---|---|---|
-| `prisma` | DB (`DATABASE_URL`, 비우면 `.data/dev.db` SQLite 파일) | 기본·권장 |
-| `json` (또는 비움) | `.data/` JSON 파일 (`DATA_DIR`로 위치 변경) | DB 연동 전 방식 |
+| `mongo` | MongoDB (`MONGODB_URI`, DB 이름 `MONGODB_DB`=psp) | **기본·운영** |
+| `prisma` | SQL DB (`DATABASE_URL`, 비우면 `.data/dev.db` SQLite 파일) | MongoDB가 없을 때 |
+| `json` (또는 비움) | `.data/` JSON 파일 (`DATA_DIR`로 위치 변경) | 개인 PC용(로그인 없음) |
 
-- **처음 DB로 바꿀 때**: DB가 비어 있으면 첫 요청 때 기존 `.data/` JSON 데이터(담당자·장·신호등·보고서·취합·관서 목록)를 **담당자 id·버전 그대로** 한 번 옮겨 옵니다. JSON 파일은 지우지 않으니, 확인 뒤 필요 없으면 직접 정리하세요.
-- **동시 저장**: 장·신호등·보고서는 `version = 기대값` 조건 갱신으로 저장해, 다른 창이나 다른 서버가 먼저 저장했으면 409로 알려 줍니다.
+### MongoDB
+
+- **컬렉션**: `profiles`·`workspaces`·`chapters`·`signals`·`reports`·`orgDirectory`(작업 공간), `users`·`sessions`·`submissions`·`auditLogs`(로그인·제출). 첫 요청 때 필요한 색인(아이디 유일, 계정당 작업 공간 하나, 세션 만료 TTL 등)을 자동으로 만듭니다.
+- **처음 옮길 때**: MongoDB가 비어 있으면 첫 요청 때 이 PC의 이전 데이터(`.data/dev.db` SQLite가 있으면 그것, 없으면 `.data/` JSON)를 **담당자 id·버전 그대로** 한 번 옮겨 옵니다. 이전 데이터는 지우지 않습니다. (계정은 옮기지 않으니 `/setup`에서 새로 만드세요.)
+- **동시 저장**: 장·신호등·보고서는 문서 하나를 `version = 기대값` 조건으로 갱신해(트랜잭션 불필요), 다른 창이나 다른 서버가 먼저 저장했으면 409로 알려 줍니다.
+- **Atlas 사용 시**: Atlas의 Network Access에 서버 IP를 허용해야 합니다. 접속 주소(비밀번호 포함)는 `.env`에만 두고 Git에 올리지 마세요.
+
+### SQL DB(Prisma)
+
+- **처음 DB로 바꿀 때**: DB가 비어 있으면 첫 요청 때 기존 `.data/` JSON 데이터를 담당자 id·버전 그대로 한 번 옮겨 옵니다.
 - **스키마 변경**: `prisma/schema.prisma`를 고친 뒤 `npm.cmd run db:dev -- --name 변경이름` → `prisma/migrations/`에 마이그레이션이 생깁니다.
 - **DB 내용 보기**: `npm.cmd run db:studio`
 
@@ -44,7 +53,7 @@ npm.cmd run build      # 프로덕션 빌드
 
 ## 로그인·권한
 
-`DATA_BACKEND=prisma`이면 로그인이 켜집니다(`AUTH=off`로 끌 수 있음, JSON 저장소·단일 HTML판은 로그인 없음). 설계: [`../docs/설계-인증권한.md`](../docs/설계-인증권한.md)
+`DATA_BACKEND=mongo`(또는 `prisma`)이면 로그인이 켜집니다(`AUTH=off`로 끌 수 있음, JSON 저장소·단일 HTML판은 로그인 없음). 설계: [`../docs/설계-인증권한.md`](../docs/설계-인증권한.md)
 
 1. **처음 한 번**: 계정이 하나도 없으면 `/setup`으로 안내됩니다. 여기서 시스템 관리자 계정을 만들면, 지금까지 쓰던 첫 담당자의 입력과 소속이 이 계정으로 이어집니다.
 2. **계정 만들기**: 관리자가 `계정 관리`(`/admin`)에서 만듭니다. 처음 비밀번호는 자동으로 만들어져 한 번만 보이며, 본인이 첫 로그인 때 바꿉니다. 가입 화면은 없습니다.
@@ -69,7 +78,7 @@ npm.cmd run build      # 프로덕션 빌드
 |---|---|
 | `src/domain/` | 순수 계산 로직 (화면·API 공용). 장별 모듈 `chapters/chNN.ts`, 신호등(`signal.ts`), 취합(`aggregate.ts`), 백업·원본 호환(`backup.ts`), 보고서(`report.ts`), 관서 CSV(`org.ts`) |
 | `src/content/` | 원본에서 추출한 정적 데이터(학습·설명서·조직 목록·프롬프트 초기값 등). `npm.cmd run extract-content`로 다시 추출 |
-| `src/server/` | 저장소 인터페이스와 Prisma(DB)·JSON 파일·메모리 구현, 서비스, API 공통 처리, 로그인·권한(`auth/`) |
+| `src/server/` | 저장소 인터페이스와 MongoDB·Prisma(SQL)·JSON 파일·메모리 구현, 서비스, API 공통 처리, 로그인·권한(`auth/`) |
 | `src/domain/auth.ts` | 역할·관할 규칙(`canViewUnit`·`canManageUser`), 입력 검증, 세션·잠금 기준값 |
 | `prisma/` | DB 스키마(`schema.prisma`)와 마이그레이션. 생성 코드는 `src/generated/prisma`(Git 제외) |
 | `src/app/api/` | Route Handlers (담당자·세션·작업 공간·장·콘텐츠·신호등·취합·백업·보고서·관서 CSV·종합) |
@@ -85,7 +94,7 @@ npm.cmd run build      # 프로덕션 빌드
 - [x] P2b 나머지 12개 장 도구 (1~16장 전체)
 - [x] P3 안전 신호등, 취합·비교, 백업·불러오기(원본 HTML 백업 호환), 프롬프트 보고서, 조직 목록 CSV 갱신, 대시보드 연동
 - [x] P4 마무리: 버전 충돌 새로고침/덮어쓰기 선택 UX, 오프라인 자동 복구, 최초 이용 안내 1회 배너, 반응형·접근성 보강, 전체 빌드 검증
-- [x] DB 연동(Prisma: 개발 SQLite / 운영 PostgreSQL)
+- [x] DB 연동(Prisma: SQLite / PostgreSQL) → MongoDB(Atlas) 저장소 추가·기본값
 - [x] 로그인·권한: 관리자 발급 계정, 역할별 관할, 상급 관서 제출·관할 제출 현황, 감사 로그
 
 ## 새 장 추가 방법

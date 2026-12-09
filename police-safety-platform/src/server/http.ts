@@ -5,8 +5,7 @@ import { ZodError, type ZodType } from "zod";
 import type { Role } from "@/domain/auth";
 import type { Profile } from "@/domain/workspace";
 import { AuthError, AuthService, forbidden, unauthorized, type AuthContext } from "./auth/service";
-import { PrismaAuthStore } from "./auth/prisma-store";
-import { prismaClient, repo } from "./repositories";
+import { authStore, backend, repo } from "./repositories";
 import { NotFoundError, VersionConflictError } from "./repositories/types";
 import { WorkspaceService } from "./services/workspace";
 
@@ -15,13 +14,13 @@ export const SESSION_COOKIE = "psp_session";
 
 export const service = () => new WorkspaceService(repo());
 
-/** 인증은 DB 모드에서 켠다 (AUTH=off로 끌 수 있음). JSON 모드는 개인 PC용으로 로그인 없이 동작 */
-export const authEnabled = () => process.env.DATA_BACKEND === "prisma" && process.env.AUTH !== "off";
+/** 인증은 DB 모드(mongo·prisma)에서 켠다 (AUTH=off로 끌 수 있음). JSON 모드는 개인 PC용으로 로그인 없이 동작 */
+export const authEnabled = () => backend() !== "json" && process.env.AUTH !== "off";
 
 export function authService(): AuthService {
-  const db = prismaClient();
-  if (!db) throw new AuthError(403, "auth_disabled", "인증은 DB 모드에서만 쓸 수 있습니다.");
-  return new AuthService(new PrismaAuthStore(db), repo(), service());
+  const store = authStore();
+  if (!store) throw new AuthError(403, "auth_disabled", "인증은 DB 모드에서만 쓸 수 있습니다.");
+  return new AuthService(store, repo(), service());
 }
 
 /** 로그인한 계정 (없으면 null). 인증이 꺼져 있으면 항상 null */

@@ -8,11 +8,14 @@ import { VersionConflictError, type Repository } from "@/server/repositories/typ
 import { WorkspaceService } from "@/server/services/workspace";
 import { WorkspacePatchSchema } from "@/domain/workspace";
 
+import { MongoRepository } from "@/server/repositories/mongo";
 import { closeAll, makePrismaRepo } from "./db-helper";
+import { closeMongo, freshMongoDbSync, mongoTestUri } from "./mongo-helper";
 
 const tmp = path.join(os.tmpdir(), `psp-test-${Date.now()}`);
 afterAll(async () => {
   await closeAll();
+  await closeMongo();
   await fs.rm(tmp, { recursive: true, force: true });
 });
 
@@ -20,9 +23,11 @@ const impls: [string, () => Repository][] = [
   ["memory", () => new MemoryRepository()],
   ["json-file", () => new JsonFileRepository(path.join(tmp, String(Math.random())))],
   ["prisma(sqlite)", () => makePrismaRepo()],
+  // MONGODB_TEST_URI가 있을 때만
+  ...(mongoTestUri ? [["mongodb", () => new MongoRepository(freshMongoDbSync())] as [string, () => Repository]] : []),
 ];
 
-describe.each(impls)("%s 저장소", (_name, make) => {
+describe.each(impls)("%s 저장소", { timeout: 120_000 }, (_name, make) => {
   it("기본 담당자를 만들고 쿠키가 틀리면 첫 담당자", async () => {
     const s = new WorkspaceService(make());
     const { profiles, current } = await s.resolveCurrent("없는id");

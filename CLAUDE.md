@@ -9,7 +9,8 @@
 ## 핵심 규칙
 - **앱 루트**: `police-safety-platform/` (Next.js 16 App Router · React 19 · TypeScript · Tailwind CSS v4 · Zustand · Zod · Vitest)
 - **도메인 단일화**: 계산·정규화·집계 로직은 순수 TS로 `src/domain/`에 두고 클라이언트와 API가 공유합니다.
-- **저장소 추상화**: `src/server/repositories/types.ts`의 `Repository` 인터페이스 뒤에 `PrismaRepository`(DB, 기본), `JsonFileRepository`(`.data/`), `MemoryRepository`(테스트용)를 둡니다. `.env`의 `DATA_BACKEND=prisma|json`으로 선택하며, DB는 `DATABASE_URL`(비우면 `.data/dev.db` SQLite, `postgres…`면 PostgreSQL)입니다. 저장소 동작을 바꾸면 `tests/repository.test.ts`의 공통 계약 테스트가 세 구현 모두에서 통과해야 합니다.
+- **저장소 추상화**: `src/server/repositories/types.ts`의 `Repository` 인터페이스 뒤에 `MongoRepository`(MongoDB, **기본**), `PrismaRepository`(SQL), `JsonFileRepository`(`.data/`), `MemoryRepository`(테스트용)를 둡니다. 계정 저장소도 `AuthStore` 뒤에 `MongoAuthStore`·`PrismaAuthStore`·`MemoryAuthStore`가 있습니다. `.env`의 `DATA_BACKEND=mongo|prisma|json`으로 선택합니다(MongoDB는 `MONGODB_URI`·`MONGODB_DB`, SQL은 `DATABASE_URL`). 저장소 동작을 바꾸면 `tests/repository.test.ts` 공통 계약 테스트가 모든 구현에서 통과해야 합니다. MongoDB 테스트는 `MONGODB_TEST_URI`를 줄 때만 돕니다.
+- **비밀 정보**: `.env`(MongoDB 접속 주소·비밀번호)는 절대 커밋하지 않습니다. 원격 저장소: GitHub `gogilee3839-beep/safe-app`.
 - **로그인·권한**: `DATA_BACKEND=prisma`이고 `AUTH!=off`면 켜짐(`authEnabled()`). 역할·관할 규칙은 `src/domain/auth.ts` 한 곳에만 두고, API는 `requireAuth()`/`requireRole()`로 막습니다. 로그인 모드에서 작업 공간은 `currentProfile()`(계정에 연결된 담당자)로만 고르며, 상급 관서는 원본 입력이 아닌 제출 요약(`Submission.pack`)만 봅니다. 새 API를 만들면 로그인 모드 권한을 꼭 정하고 `tests/auth.test.ts`에 규칙 테스트를 더하세요. 설계: `docs/설계-인증권한.md`
 - **DB 스키마 변경**: `prisma/schema.prisma` 수정 → `npm.cmd run db:dev -- --name 이름`으로 마이그레이션 생성. 생성 코드(`src/generated/prisma`)는 Git에 넣지 않습니다(`npm install` 때 자동 생성).
 - **버전 관리**: 워크스페이스 루트가 Git 저장소(`main`)입니다. 작업 단위마다 커밋하세요. 줄바꿈은 LF 유지(`core.autocrlf=false`).
