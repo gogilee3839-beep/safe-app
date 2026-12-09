@@ -14,13 +14,17 @@ export const SESSION_COOKIE = "psp_session";
 
 export const service = () => new WorkspaceService(repo());
 
-/** 인증은 DB 모드(mongo·prisma)에서 켠다 (AUTH=off로 끌 수 있음). JSON 모드는 개인 PC용으로 로그인 없이 동작 */
-export const authEnabled = () => backend() !== "json" && process.env.AUTH !== "off";
+/**
+ * 로그인은 DB 모드(mongo·prisma)에서 AUTH=on을 줄 때만 켠다. 기본은 꺼짐(학과 테스트 기간).
+ * 배포 환경 변수를 빠뜨리거나 잘못 적어도 로그인이 켜지지 않도록, 켜는 쪽을 명시하게 했다.
+ * JSON 모드는 개인 PC용으로 항상 로그인 없이 동작
+ */
+export const authEnabled = () => backend() !== "json" && process.env.AUTH?.trim().toLowerCase() === "on";
 
 export function authService(): AuthService {
-  // AUTH=off이면 로그인·최초 설정·계정 관리·제출 API를 모두 닫는다 (DB에 계정이 생기지 않게)
+  // 로그인이 꺼져 있으면 로그인·최초 설정·계정 관리·제출 API를 모두 닫는다 (DB에 계정이 생기지 않게)
   const store = authEnabled() ? authStore() : null;
-  if (!store) throw new AuthError(403, "auth_disabled", "로그인 기능이 꺼져 있습니다. (DB 모드에서 AUTH=off가 아닐 때만 사용)");
+  if (!store) throw new AuthError(403, "auth_disabled", "로그인 기능이 꺼져 있습니다. (DB 모드에서 AUTH=on일 때만 사용)");
   return new AuthService(store, repo(), service());
 }
 
