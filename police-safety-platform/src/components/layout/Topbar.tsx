@@ -9,6 +9,7 @@ import { useAuth } from "@/stores/auth";
 import { useWorkspace, type SaveState } from "@/stores/workspace";
 import { toast } from "@/stores/toast";
 import { cx } from "@/components/ui";
+import { DeptSymbol, UniversitySymbol } from "./BrandSymbols";
 
 const TITLES: Record<string, string> = {
   "/": "대시보드",
@@ -191,6 +192,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       <button type="button" onClick={onMenu} aria-label="메뉴 열기" className="rounded-md p-1.5 text-[18px] text-mut hover:bg-surface-2 lg:hidden">
         ☰
       </button>
+      <UniversitySymbol />
       <nav aria-label="현재 위치" className="min-w-0 flex-1 truncate text-[14px]">
         {parts.map((p, i) => (
           <span key={i} className={i === parts.length - 1 ? "font-semibold text-ink" : "text-mut"}>
@@ -220,6 +222,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         {fontScale === "lg" ? "글자 크게" : "가+"}
       </button>
       <ProfileMenu />
+      <DeptSymbol />
     </header>
   );
 }

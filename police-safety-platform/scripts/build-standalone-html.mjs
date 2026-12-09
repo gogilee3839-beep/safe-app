@@ -74,6 +74,18 @@ async function main() {
           return null;
         },
       },
+      {
+        // 이미지(심벌 등)는 파일 하나로 열리도록 data URI로 넣는다. Next.js의 정적 이미지 import와 같은 { src } 모양
+        name: "standalone-image-inline",
+        load(id) {
+          const m = /\.(png|jpe?g|gif|webp|svg)$/i.exec(id);
+          if (!m) return null;
+          const ext = m[1].toLowerCase();
+          const mime = ext === "svg" ? "image/svg+xml" : ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+          const src = `data:${mime};base64,${fs.readFileSync(id).toString("base64")}`;
+          return `export default { src: ${JSON.stringify(src)} };`;
+        },
+      },
     ],
   });
 
