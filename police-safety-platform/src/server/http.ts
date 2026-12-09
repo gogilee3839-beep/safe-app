@@ -18,8 +18,9 @@ export const service = () => new WorkspaceService(repo());
 export const authEnabled = () => backend() !== "json" && process.env.AUTH !== "off";
 
 export function authService(): AuthService {
-  const store = authStore();
-  if (!store) throw new AuthError(403, "auth_disabled", "인증은 DB 모드에서만 쓸 수 있습니다.");
+  // AUTH=off이면 로그인·최초 설정·계정 관리·제출 API를 모두 닫는다 (DB에 계정이 생기지 않게)
+  const store = authEnabled() ? authStore() : null;
+  if (!store) throw new AuthError(403, "auth_disabled", "로그인 기능이 꺼져 있습니다. (DB 모드에서 AUTH=off가 아닐 때만 사용)");
   return new AuthService(store, repo(), service());
 }
 
